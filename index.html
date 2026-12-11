@@ -9,7 +9,7 @@
 @media(max-width:800px){.grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:560px){.top{gap:8px;align-items:flex-start;flex-direction:column}.topnav{margin:0}.wrap{padding:16px 12px 40px}.hero{padding:24px}.grid{grid-template-columns:repeat(2,1fr)}.cover{height:155px}.panel{padding:14px}}
 </style></head>
 <body>
-<header class="top"><a class="logo" href="#" onclick="show('home');return false">CLICK <span>INK</span></a><nav class="topnav"><button onclick="show('home')">Home</button><button onclick="show('creator')">Creator studio</button><button onclick="show('account')">Account</button><button onclick="show('profile')">My Profile</button></nav></header>
+<header class="top"><a class="logo" href="#" onclick="show('home');return false">CLICK <span>INK</span></a><nav class="topnav"><button onclick="show('home')">Home</button><button onclick="show('creator')">Creator studio</button><button onclick="show('account')">Account</button></nav></header>
 <main class="wrap">
 <section id="home" class="view">
 <div class="hero"><small>READ · DISCOVER · CREATE</small><h1>Your next chapter<br>starts here.</h1><p>Explore stories from independent creators. Approved titles appear in the public library. Sign in to submit your own comic and chapter pages.</p><button class="btn primary" onclick="show('creator')">Creator studio →</button></div>
@@ -19,41 +19,9 @@
 <div class="authbox panel"><h2 id="authTitle">Create your account</h2><p class="hint">Use an email address and a strong password. Email confirmation may be required.</p>
 <div class="field"><label>Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
 <div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters"></div>
-<div class="row"><button class="btn primary" id="signup">Sign up</button><button class="btn" id="signin">Log in</button><button class="btn hidden" id="signout">Log out</button></div><button class="btn" id="googleSignin" type="button">Continue with Google</button><div id="authMsg" class="status hidden"></div><p class="hint" id="sessionText">Not signed in.</p></div>
+<div class="row"><button class="btn primary" id="signup">Sign up</button><button class="btn" id="signin">Log in</button><button class="btn hidden" id="signout">Log out</button></div><div id="authMsg" class="status hidden"></div><p class="hint" id="sessionText">Not signed in.</p></div>
 </section>
-<section id="profile" class="view hidden">
-  <div class="panel">
-    <h2>My Profile</h2>
-
-    <div style="text-align:center;margin:20px">
-      <img id="avatarPreview"
-        src="https://placehold.co/150"
-        style="width:120px;height:120px;border-radius:50%;object-fit:cover">
-
-      <div class="field">
-        <label>Profile Picture</label>
-        <input id="avatarFile" type="file" accept="image/*">
-      </div>
-    </div>
-
-    <div class="field">
-      <label>Username</label>
-      <input id="profileUsername" type="text">
-    </div>
-
-    <div class="field">
-      <label>Display Name</label>
-      <input id="profileDisplayName" type="text">
-    </div>
-
-    <button class="btn primary" id="saveProfile">
-      Save Profile
-    </button>
-
-    <div id="profileMsg" class="status hidden"></div>
-  </div>
-</section>
-  <section id="creator" class="view hidden">
+<section id="creator" class="view hidden">
 <div class="panel"><div class="split"><h2>Creator studio</h2><span class="pill">Uploader</span></div><p class="hint">Sign in first. New comics and chapters are submitted as pending and must be approved by the site administrator before appearing in the public library.</p><div id="creatorGate" class="status">Please sign in to upload.</div>
 <div id="creatorForms" class="hidden">
 <h3>Submit a comic</h3><div class="field"><label>Comic title</label><input id="comicTitle" maxlength="100" placeholder="Title of your comic"></div><div class="field"><label>Synopsis</label><textarea id="synopsis" maxlength="1500" placeholder="Short description"></textarea></div><div class="field"><label>Comic type</label><select id="comicType"><option>Manhwa</option><option>Manga</option><option>Manhua</option><option>Webtoon</option><option>Other</option></select></div><button class="btn primary" id="submitComic">Submit comic for review</button><div id="comicSubmitMsg" class="status hidden"></div>
@@ -68,8 +36,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* Paste your Supabase Project URL and publishable/anon key below. Never put a service_role/secret key in browser code. */
-const SUPABASE_URL = "https://ywcbnamdyaztcigspkkq.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_dN79EtS_IuCLxUSp4SVeVw_jRASbIQJ";
+const SUPABASE_URL = "PASTE_SUPABASE_PROJECT_URL_HERE";
+const SUPABASE_ANON_KEY = "PASTE_SUPABASE_PUBLISHABLE_OR_ANON_KEY_HERE";
 const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("PASTE_") && !SUPABASE_ANON_KEY.includes("PASTE_");
 const db = configured ? window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY) : null;
 let user=null, activeComic=null;
@@ -79,23 +47,8 @@ function msg(id,text,isError=false){$(id).textContent=text;$(id).classList.remov
 function ensureConfig(){if(!db){alert('First connect your Supabase project. Follow SETUP_GUIDE.txt in the download.');return false}return true}
 async function refreshUser(){if(!db){$('catalogMsg').textContent='Setup needed: connect your free Supabase project using the setup guide.';$('sessionText').textContent='Backend not connected yet.';return}let {data}=await db.auth.getSession();user=data.session?.user||null;$('sessionText').textContent=user?'Signed in as '+user.email:'Not signed in.';$('signup').classList.toggle('hidden',!!user);$('signin').classList.toggle('hidden',!!user);$('signout').classList.toggle('hidden',!user);$('creatorGate').textContent=user?'You are signed in. You can submit comics and chapters.':'Please sign in from the Account page before uploading.';$('creatorForms').classList.toggle('hidden',!user);if(user)refreshCreator()}
 async function auth(action){if(!ensureConfig())return;let email=$('email').value.trim(),password=$('password').value;if(!email||password.length<8){msg('authMsg','Enter a valid email and a password of at least 8 characters.',true);return}let result=action==='signup'?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});if(result.error){msg('authMsg',result.error.message,true);return}msg('authMsg',action==='signup'?'Account created. Check your email if confirmation is enabled.':'You are now signed in.');await refreshUser()}
-$('signup').onclick=()=>auth('signup');$('signin').onclick=()=>auth('signin');$('signout').onclick=async()=>{await db.auth.signOut();await refreshUser();msg('authMsg','You have logged out.')};$('googleSignIn').onclick=async()=>{
- if(!ensureConfig())return;
-
-const {error}=await db.auth.signInWithOAuth({
-  provider:'google',
-  options:{redirectTo:window.location.origin}
-});
-
-if(error)msg('authMsg',error.message,true);
-};
-  
-  
-    
-  
-
-
-  if(db)db.auth.onAuthStateChange(()=>refreshUser());
+$('signup').onclick=()=>auth('signup');$('signin').onclick=()=>auth('signin');$('signout').onclick=async()=>{await db.auth.signOut();await refreshUser();msg('authMsg','You have logged out.')};
+if(db)db.auth.onAuthStateChange(()=>refreshUser());
 async function loadCatalog(){if(!db){$('catalogMsg').textContent='Connect Supabase to display published comics.';$('comicCount').textContent='Not connected';return}let {data,error}=await db.from('comics').select('id,title,synopsis,comic_type').eq('status','approved').order('created_at',{ascending:false});if(error){$('catalogMsg').textContent=error.message;return}$('catalog').innerHTML='';$('comicCount').textContent=(data?.length||0)+' titles';$('catalogMsg').classList.toggle('hidden',!!data?.length);if(!data?.length){$('catalogMsg').textContent='No approved comics yet. Creator submissions will appear here after admin approval.';return}data.forEach(c=>{let el=document.createElement('article');el.className='card';let cover=document.createElement('div');cover.className='cover';cover.textContent=c.title;let body=document.createElement('div');body.className='cardbody';let title=document.createElement('strong');title.textContent=c.title;let meta=document.createElement('span');meta.className='hint';meta.textContent=c.comic_type;body.append(title,meta);el.append(cover,body);el.onclick=()=>openComic(c);$('catalog').append(el)})}
 async function openComic(c){activeComic=c;$('detailTitle').textContent=c.title;$('detailType').textContent=c.comic_type;$('detailSynopsis').textContent=c.synopsis||'No synopsis provided.';$('chapterList').innerHTML='Loading chapters…';show('detail');let {data,error}=await db.from('chapters').select('id,chapter_number,title').eq('comic_id',c.id).eq('status','approved').order('chapter_number');$('chapterList').innerHTML='';if(error){$('chapterList').textContent=error.message;return}if(!data.length){$('chapterList').textContent='No approved chapters yet.';return}data.forEach(ch=>{let row=document.createElement('div');row.className='chapter';let label=document.createElement('span');label.textContent='Chapter '+ch.chapter_number+(ch.title?' — '+ch.title:'');let open=document.createElement('span');open.textContent='Read →';open.className='hint';row.append(label,open);row.onclick=()=>readChapter(ch);$('chapterList').append(row)})}
 async function readChapter(ch){$('readerTitle').textContent=activeComic.title+' · Chapter '+ch.chapter_number;$('readerPages').innerHTML='<div class="pagebox">Loading pages…</div>';show('reader');let {data,error}=await db.from('pages').select('image_path,page_number').eq('chapter_id',ch.id).order('page_number');if(error){$('readerPages').textContent=error.message;return}$('readerPages').innerHTML='';data.forEach(p=>{let {data:url}=db.storage.from('comic-pages').getPublicUrl(p.image_path);let img=document.createElement('img');img.loading='lazy';img.alt='Page '+p.page_number;img.src=url.publicUrl;$('readerPages').append(img)})}
@@ -106,78 +59,5 @@ $('submitChapter').onclick=async()=>{if(!ensureConfig()||!user)return;let comicI
 let {data:ch,error}=await db.from('chapters').insert({comic_id:comicId,chapter_number:num,title:$('chapterTitle').value.trim(),owner_id:user.id,status:'pending'}).select().single();if(error){msg('chapterSubmitMsg',error.message,true);return}
 let uploaded=[];for(let i=0;i<files.length;i++){let f=files[i],ext=f.name.split('.').pop().toLowerCase(),path=user.id+'/'+comicId+'/'+ch.id+'/'+String(i+1).padStart(4,'0')+'-'+crypto.randomUUID()+'.'+ext;let up=await db.storage.from('comic-pages').upload(path,f,{contentType:f.type,upsert:false});if(up.error){msg('chapterSubmitMsg','Upload stopped at page '+(i+1)+': '+up.error.message,true);return}uploaded.push({chapter_id:ch.id,page_number:i+1,image_path:path,owner_id:user.id})}
 let {error:pageError}=await db.from('pages').insert(uploaded);if(pageError){msg('chapterSubmitMsg','Images uploaded but page records failed: '+pageError.message,true);return}msg('chapterSubmitMsg','Chapter and '+files.length+' page image(s) submitted for moderation.');$('chapterFiles').value='';$('chapterTitle').value='';$('fileSummary').textContent='No images selected.';await refreshCreator()};
-$('saveProfile').onclick=async()=>{
-  if(!ensureConfig())return;
-  if(!user){
-    msg('profileMsg','Please log in first.',true);
-    return;
-  }
-
-  const username=$('profileUsername').value.trim();
-  const displayName=$('profileDisplayName').value.trim();
-  const file=$('avatarFile').files[0];
-
-  if(!username){
-    msg('profileMsg','Please enter a username.',true);
-    return;
-  }
-
-  const button=$('saveProfile');
-  button.disabled=true;
-  button.textContent='Saving...';
-
-  try{
-    const profile={
-      id:user.id,
-      username:username,
-      display_name:displayName
-    };
-
-    if(file){
-      if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
-        throw new Error('Use a JPG, PNG or WebP image.');
-      }
-
-      if(file.size>2*1024*1024){
-        throw new Error('Image must be smaller than 2MB.');
-      }
-
-      const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1];
-      const path=user.id+'/'+Date.now()+'.'+ext;
-
-      const {error:uploadError}=await db.storage
-        .from('avatars')
-        .upload(path,file,{
-          upsert:true,
-          contentType:file.type
-        });
-
-      if(uploadError)throw uploadError;
-
-      const {data:publicData}=db.storage
-        .from('avatars')
-        .getPublicUrl(path);
-
-      profile.avatar_url=publicData.publicUrl;
-    }
-
-    const {error}=await db.from('profiles')
-      .upsert(profile,{onConflict:'id'});
-
-    if(error)throw error;
-
-    if(profile.avatar_url){
-      $('avatarPreview').src=profile.avatar_url;
-    }
-
-    msg('profileMsg','Profile saved successfully!');
-
-  }catch(error){
-    msg('profileMsg',error.message,true);
-  }finally{
-    button.disabled=false;
-    button.textContent='Save Profile';
-  }
-};
-  refreshUser();loadCatalog();
+refreshUser();loadCatalog();
 </script></body></html>
