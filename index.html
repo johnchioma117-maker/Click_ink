@@ -21,7 +21,39 @@
 <div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters"></div>
 <div class="row"><button class="btn primary" id="signup">Sign up</button><button class="btn" id="signin">Log in</button><button class="btn hidden" id="signout">Log out</button></div><button class="btn" id="googleSignin" type="button">Continue with Google</button><div id="authMsg" class="status hidden"></div><p class="hint" id="sessionText">Not signed in.</p></div>
 </section>
-<section id="creator" class="view hidden">
+<section id="profile" class="view hidden">
+  <div class="panel">
+    <h2>My Profile</h2>
+
+    <div style="text-align:center;margin:20px">
+      <img id="avatarPreview"
+        src="https://placehold.co/150"
+        style="width:120px;height:120px;border-radius:50%;object-fit:cover">
+
+      <div class="field">
+        <label>Profile Picture</label>
+        <input id="avatarFile" type="file" accept="image/*">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Username</label>
+      <input id="profileUsername" type="text">
+    </div>
+
+    <div class="field">
+      <label>Display Name</label>
+      <input id="profileDisplayName" type="text">
+    </div>
+
+    <button class="btn primary" id="saveProfile">
+      Save Profile
+    </button>
+
+    <div id="profileMsg" class="status hidden"></div>
+  </div>
+</section>
+  <section id="creator" class="view hidden">
 <div class="panel"><div class="split"><h2>Creator studio</h2><span class="pill">Uploader</span></div><p class="hint">Sign in first. New comics and chapters are submitted as pending and must be approved by the site administrator before appearing in the public library.</p><div id="creatorGate" class="status">Please sign in to upload.</div>
 <div id="creatorForms" class="hidden">
 <h3>Submit a comic</h3><div class="field"><label>Comic title</label><input id="comicTitle" maxlength="100" placeholder="Title of your comic"></div><div class="field"><label>Synopsis</label><textarea id="synopsis" maxlength="1500" placeholder="Short description"></textarea></div><div class="field"><label>Comic type</label><select id="comicType"><option>Manhwa</option><option>Manga</option><option>Manhua</option><option>Webtoon</option><option>Other</option></select></div><button class="btn primary" id="submitComic">Submit comic for review</button><div id="comicSubmitMsg" class="status hidden"></div>
