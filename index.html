@@ -98,5 +98,78 @@ $('submitChapter').onclick=async()=>{if(!ensureConfig()||!user)return;let comicI
 let {data:ch,error}=await db.from('chapters').insert({comic_id:comicId,chapter_number:num,title:$('chapterTitle').value.trim(),owner_id:user.id,status:'pending'}).select().single();if(error){msg('chapterSubmitMsg',error.message,true);return}
 let uploaded=[];for(let i=0;i<files.length;i++){let f=files[i],ext=f.name.split('.').pop().toLowerCase(),path=user.id+'/'+comicId+'/'+ch.id+'/'+String(i+1).padStart(4,'0')+'-'+crypto.randomUUID()+'.'+ext;let up=await db.storage.from('comic-pages').upload(path,f,{contentType:f.type,upsert:false});if(up.error){msg('chapterSubmitMsg','Upload stopped at page '+(i+1)+': '+up.error.message,true);return}uploaded.push({chapter_id:ch.id,page_number:i+1,image_path:path,owner_id:user.id})}
 let {error:pageError}=await db.from('pages').insert(uploaded);if(pageError){msg('chapterSubmitMsg','Images uploaded but page records failed: '+pageError.message,true);return}msg('chapterSubmitMsg','Chapter and '+files.length+' page image(s) submitted for moderation.');$('chapterFiles').value='';$('chapterTitle').value='';$('fileSummary').textContent='No images selected.';await refreshCreator()};
-refreshUser();loadCatalog();
+$('saveProfile').onclick=async()=>{
+  if(!ensureConfig())return;
+  if(!user){
+    msg('profileMsg','Please log in first.',true);
+    return;
+  }
+
+  const username=$('profileUsername').value.trim();
+  const displayName=$('profileDisplayName').value.trim();
+  const file=$('avatarFile').files[0];
+
+  if(!username){
+    msg('profileMsg','Please enter a username.',true);
+    return;
+  }
+
+  const button=$('saveProfile');
+  button.disabled=true;
+  button.textContent='Saving...';
+
+  try{
+    const profile={
+      id:user.id,
+      username:username,
+      display_name:displayName
+    };
+
+    if(file){
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+        throw new Error('Use a JPG, PNG or WebP image.');
+      }
+
+      if(file.size>2*1024*1024){
+        throw new Error('Image must be smaller than 2MB.');
+      }
+
+      const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1];
+      const path=user.id+'/'+Date.now()+'.'+ext;
+
+      const {error:uploadError}=await db.storage
+        .from('avatars')
+        .upload(path,file,{
+          upsert:true,
+          contentType:file.type
+        });
+
+      if(uploadError)throw uploadError;
+
+      const {data:publicData}=db.storage
+        .from('avatars')
+        .getPublicUrl(path);
+
+      profile.avatar_url=publicData.publicUrl;
+    }
+
+    const {error}=await db.from('profiles')
+      .upsert(profile,{onConflict:'id'});
+
+    if(error)throw error;
+
+    if(profile.avatar_url){
+      $('avatarPreview').src=profile.avatar_url;
+    }
+
+    msg('profileMsg','Profile saved successfully!');
+
+  }catch(error){
+    msg('profileMsg',error.message,true);
+  }finally{
+    button.disabled=false;
+    button.textContent='Save Profile';
+  }
+};
+  refreshUser();loadCatalog();
 </script></body></html>
