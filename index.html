@@ -80,14 +80,22 @@ function ensureConfig(){if(!db){alert('First connect your Supabase project. Foll
 async function refreshUser(){if(!db){$('catalogMsg').textContent='Setup needed: connect your free Supabase project using the setup guide.';$('sessionText').textContent='Backend not connected yet.';return}let {data}=await db.auth.getSession();user=data.session?.user||null;$('sessionText').textContent=user?'Signed in as '+user.email:'Not signed in.';$('signup').classList.toggle('hidden',!!user);$('signin').classList.toggle('hidden',!!user);$('signout').classList.toggle('hidden',!user);$('creatorGate').textContent=user?'You are signed in. You can submit comics and chapters.':'Please sign in from the Account page before uploading.';$('creatorForms').classList.toggle('hidden',!user);if(user)refreshCreator()}
 async function auth(action){if(!ensureConfig())return;let email=$('email').value.trim(),password=$('password').value;if(!email||password.length<8){msg('authMsg','Enter a valid email and a password of at least 8 characters.',true);return}let result=action==='signup'?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});if(result.error){msg('authMsg',result.error.message,true);return}msg('authMsg',action==='signup'?'Account created. Check your email if confirmation is enabled.':'You are now signed in.');await refreshUser()}
 $('signup').onclick=()=>auth('signup');$('signin').onclick=()=>auth('signin');$('signout').onclick=async()=>{await db.auth.signOut();await refreshUser();msg('authMsg','You have logged out.')};$('googleSignIn').onclick=async()=>{
-  if(!ensureConfig())return;
-  const {error}=await db.auth.signInWithOAuth({
-    provider:'google',
-    options:{redirectTo:window.location.origin}
-  });
-  if(error)msg('authMsg',error.message,true);
+ if(!ensureConfig())return;
+
+const {error}=await db.auth.signInWithOAuth({
+  provider:'google',
+  options:{redirectTo:window.location.origin}
+});
+
+if(error)msg('authMsg',error.message,true);
 };
-if(db)db.auth.onAuthStateChange(()=>refreshUser());
+  
+  
+    
+  
+
+
+  if(db)db.auth.onAuthStateChange(()=>refreshUser());
 async function loadCatalog(){if(!db){$('catalogMsg').textContent='Connect Supabase to display published comics.';$('comicCount').textContent='Not connected';return}let {data,error}=await db.from('comics').select('id,title,synopsis,comic_type').eq('status','approved').order('created_at',{ascending:false});if(error){$('catalogMsg').textContent=error.message;return}$('catalog').innerHTML='';$('comicCount').textContent=(data?.length||0)+' titles';$('catalogMsg').classList.toggle('hidden',!!data?.length);if(!data?.length){$('catalogMsg').textContent='No approved comics yet. Creator submissions will appear here after admin approval.';return}data.forEach(c=>{let el=document.createElement('article');el.className='card';let cover=document.createElement('div');cover.className='cover';cover.textContent=c.title;let body=document.createElement('div');body.className='cardbody';let title=document.createElement('strong');title.textContent=c.title;let meta=document.createElement('span');meta.className='hint';meta.textContent=c.comic_type;body.append(title,meta);el.append(cover,body);el.onclick=()=>openComic(c);$('catalog').append(el)})}
 async function openComic(c){activeComic=c;$('detailTitle').textContent=c.title;$('detailType').textContent=c.comic_type;$('detailSynopsis').textContent=c.synopsis||'No synopsis provided.';$('chapterList').innerHTML='Loading chapters…';show('detail');let {data,error}=await db.from('chapters').select('id,chapter_number,title').eq('comic_id',c.id).eq('status','approved').order('chapter_number');$('chapterList').innerHTML='';if(error){$('chapterList').textContent=error.message;return}if(!data.length){$('chapterList').textContent='No approved chapters yet.';return}data.forEach(ch=>{let row=document.createElement('div');row.className='chapter';let label=document.createElement('span');label.textContent='Chapter '+ch.chapter_number+(ch.title?' — '+ch.title:'');let open=document.createElement('span');open.textContent='Read →';open.className='hint';row.append(label,open);row.onclick=()=>readChapter(ch);$('chapterList').append(row)})}
 async function readChapter(ch){$('readerTitle').textContent=activeComic.title+' · Chapter '+ch.chapter_number;$('readerPages').innerHTML='<div class="pagebox">Loading pages…</div>';show('reader');let {data,error}=await db.from('pages').select('image_path,page_number').eq('chapter_id',ch.id).order('page_number');if(error){$('readerPages').textContent=error.message;return}$('readerPages').innerHTML='';data.forEach(p=>{let {data:url}=db.storage.from('comic-pages').getPublicUrl(p.image_path);let img=document.createElement('img');img.loading='lazy';img.alt='Page '+p.page_number;img.src=url.publicUrl;$('readerPages').append(img)})}
