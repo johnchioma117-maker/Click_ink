@@ -1,0 +1,174 @@
+-- CLICK INK V4 — run this whole script in Supabase SQL Editor.
+-- Creates the tables, row-level security rules, and public image bucket.
+-- IMPORTANT: comic-pages is a PUBLIC bucket: anyone who gets a page URL can view it.
+-- The app only lists approved comics/chapters, but direct file URLs are not private.
+-- Do not upload confidential material. A private-bucket + signed-URL publishing flow
+-- should replace this before handling sensitive or high-risk content.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'reader' check (role in ('reader','admin')),
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, role) values (new.id, 'reader')
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute procedure public.handle_new_user();
+
+create or replace function public.is_clickink_admin()
+returns boolean language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and role = 'admin'
+  );
+$$;
+
+create table if not exists public.comics (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 100),
+  synopsis text not null default '',
+  comic_type text not null default 'Manhwa',
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.chapters (
+  id uuid primary key default gen_random_uuid(),
+  comic_id uuid not null references public.comics(id) on delete cascade,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  chapter_number integer not null check (chapter_number >= 0),
+  title text not null default '',
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now(),
+  unique (comic_id, chapter_number)
+);
+
+create table if not exists public.pages (
+  id uuid primary key default gen_random_uuid(),
+  chapter_id uuid not null references public.chapters(id) on delete cascade,
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  page_number integer not null check (page_number > 0),
+  image_path text not null,
+  created_at timestamptz not null default now(),
+  unique (chapter_id, page_number)
+);
+
+alter table public.profiles enable row level security;
+alter table public.comics enable row level security;
+alter table public.chapters enable row level security;
+alter table public.pages enable row level security;
+
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.comics to authenticated;
+grant select, insert, update, delete on public.chapters to authenticated;
+grant select, insert, update, delete on public.pages to authenticated;
+grant select on public.comics, public.chapters, public.pages to anon;
+
+drop policy if exists "profile self or admin read" on public.profiles;
+create policy "profile self or admin read" on public.profiles for select to authenticated
+using (id = auth.uid() or public.is_clickink_admin());
+
+drop policy if exists "approved comics or own or admin read" on public.comics;
+create policy "approved comics or own or admin read" on public.comics for select
+using (status = 'approved' or owner_id = auth.uid() or public.is_clickink_admin());
+
+drop policy if exists "signed in users submit own comics" on public.comics;
+create policy "signed in users submit own comics" on public.comics for insert to authenticated
+with check (owner_id = auth.uid() and status = 'pending');
+
+drop policy if exists "owners edit pending comics and admins edit all" on public.comics;
+create policy "owners edit pending comics and admins edit all" on public.comics for update to authenticated
+using ((owner_id = auth.uid() and status = 'pending') or public.is_clickink_admin())
+with check ((owner_id = auth.uid() and status = 'pending') or public.is_clickink_admin());
+
+drop policy if exists "approved chapters or own or admin read" on public.chapters;
+create policy "approved chapters or own or admin read" on public.chapters for select
+using (
+  public.is_clickink_admin() or owner_id = auth.uid() or
+  (status = 'approved' and exists (
+    select 1 from public.comics c where c.id = comic_id and c.status = 'approved'
+  ))
+);
+
+drop policy if exists "owners submit chapters to own comics" on public.chapters;
+create policy "owners submit chapters to own comics" on public.chapters for insert to authenticated
+with check (
+  owner_id = auth.uid() and status = 'pending' and exists (
+    select 1 from public.comics c where c.id = comic_id and c.owner_id = auth.uid()
+  )
+);
+
+drop policy if exists "owners edit pending chapters and admins edit all" on public.chapters;
+create policy "owners edit pending chapters and admins edit all" on public.chapters for update to authenticated
+using ((owner_id = auth.uid() and status = 'pending') or public.is_clickink_admin())
+with check ((owner_id = auth.uid() and status = 'pending') or public.is_clickink_admin());
+
+drop policy if exists "approved pages or own or admin read" on public.pages;
+create policy "approved pages or own or admin read" on public.pages for select
+using (
+  public.is_clickink_admin() or owner_id = auth.uid() or
+  exists (
+    select 1 from public.chapters ch
+    join public.comics c on c.id = ch.comic_id
+    where ch.id = chapter_id and ch.status = 'approved' and c.status = 'approved'
+  )
+);
+
+drop policy if exists "owners add pages to own chapters" on public.pages;
+create policy "owners add pages to own chapters" on public.pages for insert to authenticated
+with check (
+  owner_id = auth.uid() and exists (
+    select 1 from public.chapters ch
+    where ch.id = chapter_id and ch.owner_id = auth.uid()
+  )
+);
+
+-- Public bucket for publicly published comic pages; only authenticated users
+-- can upload into a folder named with their own user UUID.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('comic-pages', 'comic-pages', true, 10485760, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "comic page uploads own folder" on storage.objects;
+create policy "comic page uploads own folder" on storage.objects
+for insert to authenticated
+with check (
+  bucket_id = 'comic-pages'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "comic page deletes own folder" on storage.objects;
+create policy "comic page deletes own folder" on storage.objects
+for delete to authenticated
+using (
+  bucket_id = 'comic-pages'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+-- After creating your account, find its UUID in Authentication > Users.
+-- Replace YOUR-USER-UUID below with that UUID, then run this separately
+-- to make your account the first administrator:
+-- update public.profiles set role = 'admin' where id = 'YOUR-USER-UUID';
+--
+-- Admin approval examples (run only after reviewing the work):
+-- update public.comics set status = 'approved' where id = 'COMIC-UUID';
+-- update public.chapters set status = 'approved' where id = 'CHAPTER-UUID';
+-- To reject, set status = 'rejected'.

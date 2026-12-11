@@ -1,0 +1,91 @@
+CLICK INK V4 — CONNECTED BACKEND STARTER
+================================================
+
+WHAT THIS VERSION DOES
+- Email/password sign-up and login through Supabase Auth.
+- Users can submit comics.
+- Users can upload chapters as multiple JPG, PNG or WebP images.
+- Page order is the order in which the files are selected.
+- Comic/chapter submissions start as PENDING.
+- Only approved comics and chapters appear in the public library.
+- Approved chapter pages display in a vertical reader.
+- Database row-level security policies are included.
+
+WHAT IT DOES NOT DO YET
+- It is not online until you create/connect your Supabase project and deploy the folder.
+- It does not have an in-app admin moderation dashboard. The first admin approves submissions
+  through the Supabase SQL Editor for this starter version.
+- It does not have a custom domain, comments, likes, subscriptions, or copyright-report tools.
+
+IMPORTANT STORAGE NOTE
+The starter creates a PUBLIC Supabase Storage bucket so published chapter images can be read
+by visitors without logging in. Anyone who obtains a page's direct public URL can view it,
+even if its comic/chapter is still pending. The app hides pending work from the catalogue,
+but the image URL itself is not private. Do not upload confidential material. Before opening
+uploads widely, we should upgrade this to a private bucket and a secure signed-URL publishing
+flow, and add file scanning, quotas and stronger moderation.
+
+STEP 1 — CREATE A SUPABASE PROJECT
+1. Open https://supabase.com and create a free account / sign in.
+2. Create a new project. Give it a name such as click-ink.
+3. Choose a strong database password and keep it private.
+4. Wait for the project to finish setting up.
+5. Open Project Settings / API (or API Keys). Copy:
+   - Project URL
+   - Publishable key (or legacy anon public key)
+   NEVER copy or paste the service_role / secret key into this website or a chat.
+
+STEP 2 — CREATE THE DATABASE
+1. In the Supabase project, open SQL Editor.
+2. Open supabase_setup.sql from this folder.
+3. Copy the entire SQL file and paste it into a new SQL query.
+4. Press Run. If Supabase reports an error, stop and share the exact error text (not passwords).
+5. In Authentication settings, decide whether to require email confirmation. Keep it enabled
+   for a public site if possible; test the confirmation email first.
+
+STEP 3 — CONNECT THE WEBSITE
+1. Open index.html in a text editor.
+2. Find these two lines near the bottom:
+   const SUPABASE_URL = "PASTE_SUPABASE_PROJECT_URL_HERE";
+   const SUPABASE_ANON_KEY = "PASTE_SUPABASE_PUBLISHABLE_OR_ANON_KEY_HERE";
+3. Replace the placeholders with your Project URL and publishable/anon key.
+4. Save the file. The publishable/anon key is intended for browser use when RLS is correctly
+   configured. Never use a secret or service_role key in this file.
+
+STEP 4 — MAKE YOUR ACCOUNT THE ADMIN
+1. Open Authentication > Users and sign up to Click Ink using your own email.
+2. Copy your user's UUID (ID).
+3. In SQL Editor, run this command after replacing the UUID:
+   update public.profiles set role = 'admin' where id = 'YOUR-USER-UUID';
+4. Keep the admin account secure. Do not share its password.
+
+STEP 5 — TEST BEFORE INVITING ANYONE
+1. Open the connected index.html in a browser.
+2. Create an account and sign in.
+3. Submit a test comic and a test chapter using images you own.
+4. In Supabase Table Editor, inspect comics and chapters to find the pending rows.
+5. Review the comic/chapter and its pages. In SQL Editor, approve it:
+   update public.comics set status = 'approved' where id = 'COMIC-UUID';
+   update public.chapters set status = 'approved' where id = 'CHAPTER-UUID';
+6. Reload Click Ink. The approved title should appear and its chapter should open.
+
+STEP 6 — DEPLOY THE STATIC WEBSITE
+Once the Supabase connection works locally:
+1. Unzip the project folder.
+2. Deploy the folder containing index.html to a static host such as Netlify.
+3. Add your live site URL to Supabase Authentication > URL Configuration > Redirect URLs
+   / Site URL as appropriate.
+4. Test sign-up, email confirmation, login, upload, approval and reading from the live URL.
+
+FREE PLAN REALITY
+Supabase currently lists a free tier with 500 MB database, 1 GB file storage and 5 GB egress.
+Free projects can pause after one week of inactivity. Manga/manhwa images can use storage and
+bandwidth quickly, so this is suitable for a small test, not an unlimited public library.
+Check the current limits before launch: https://supabase.com/pricing
+
+SECURITY / COPYRIGHT
+- Never share your database password, email password, service_role key or secret key.
+- Do not publish comics unless you own them or have permission/licence to distribute them.
+- A public storage bucket means direct image URLs are public. This starter is for controlled
+  testing; do not open mass public uploads until the private publishing flow and moderation
+  controls are improved.
